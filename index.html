@@ -27,6 +27,7 @@
   select,input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;
     font-size:15px;background:#fff;color:var(--ink);-webkit-appearance:none;appearance:none;}
   select:focus,input:focus{outline:none;border-color:var(--accent);}
+  input:disabled{background:#eef1f2;color:var(--sub);}
   .hint{font-size:12px;color:var(--sub);margin-top:3px;}
   .urlbox{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px;
     font-size:13px;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;color:#16383a;}
@@ -35,6 +36,7 @@
   .primary{background:var(--accent);color:#fff;}
   .primary:active{background:var(--accent-d);}
   .ghost{background:#eef2f2;color:var(--ink);}
+  button.act:disabled{opacity:.45;cursor:not-allowed;}
   #qr{margin-top:14px;display:flex;justify-content:center;}
   #qr img,#qr canvas{border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff;}
   .tag{display:inline-block;font-size:11px;color:var(--warn);border:1px solid var(--warn);
@@ -75,7 +77,6 @@
 
       <label>予約タイプ</label>
       <select id="booking"></select>
-      <div class="hint" id="bookingHint"></div>
 
       <label>チャネル（流入元）</label>
       <select id="channel"></select>
@@ -83,6 +84,7 @@
 
       <label>年月</label>
       <input id="ym" type="month">
+      <div class="hint" id="ymHint"></div>
 
       <label>テンプレ名 / 補足（任意・utm_content）</label>
       <input id="content" type="text" placeholder="例 location_report（空欄でOK）">
@@ -91,11 +93,14 @@
 
     <div class="card">
       <label>生成URL</label>
+      <div class="warnote" id="branchNote" style="margin:0 0 6px"></div>
       <div class="urlbox" id="url">—</div>
+      <div class="hint" id="usageNote"></div>
+      <div class="hint">拠点に共有するときは短縮URLを推奨</div>
       <div class="btns">
-        <button class="act primary" id="copy">URLをコピー</button>
+        <button class="act primary" id="shortbtn">短縮URLを作る</button>
+        <button class="act ghost" id="copy">URLをコピー</button>
         <button class="act ghost" id="qrbtn">QRを表示</button>
-        <button class="act ghost" id="shortbtn">短縮URLを作る</button>
         <span class="copied" id="copied"></span>
       </div>
       <div id="qr"></div>
@@ -107,6 +112,7 @@
           <span class="copied" id="copiedshort"></span>
         </div>
         <div class="hint">LINEなどに貼る用（da.gd・中間ページなしで直接遷移）。utmは短縮先に保持されます。</div>
+        <div class="hint">広告の最終URLには使わない（Google Adsには生成URLをそのまま入れる）</div>
       </div>
     </div>
 
@@ -123,8 +129,9 @@
       <ul class="rules">
         <li>必須は <code>utm_source</code> / <code>utm_medium</code> / <code>utm_campaign</code> の3本。</li>
         <li><code>utm_content</code> は任意。テンプレ別などを分けたいときだけ付ける。</li>
-        <li><code>utm_campaign</code> は <code>年月_拠点ローマ字</code> で自動生成（例 <code>202606_nishinomiya</code>）。</li>
+        <li><code>utm_campaign</code> は <code>年月_拠点ローマ字</code> で自動生成（例 <code>202606_nishinomiya</code>）。常設導線（拠点手渡し・GBP）だけは年月なしの <code>媒体_拠点ローマ字</code>（例 <code>gbp_nishinomiya</code>）。</li>
         <li><code>utm_source</code> と <code>utm_medium</code> はチャネルを選ぶとセットで決まる（手打ち禁止＝表記ゆれ防止）。</li>
+        <li>「上のどれでもない」は、印刷物・メール・LINE・GBP・SNS・広告のいずれにも当てはまらないときだけ使う。</li>
         <li>予約ページは <code>https://timerex.net/s/SOCIALSQUARE/{slug}</code>。slugは拠点・予約タイプごとに固定。</li>
       </ul>
     </div>
@@ -143,7 +150,7 @@
         <thead><tr><th>拠点</th><th>campaignローマ字</th><th>予約タイプ</th></tr></thead>
         <tbody></tbody>
       </table>
-      <div class="warnote">campaignローマ字は西宮(nishinomiya)のみ確定。他は推定値。確定辞書に合わせて差し替え予定。</div>
+      <div class="warnote">拠点ローマ字は候補者マスター config タブと一致（2026-07-14時点の確定値）。</div>
     </div>
   </div>
 </div>
@@ -152,49 +159,69 @@
 /* ===========================================================
    辞書（唯一の正）。ここを更新すれば生成もルール表示も同時に変わる。
    予約slugは 2026-06-30 にTimeRex管理画面から取得した実値。
-   campaign用ローマ字は西宮(nishinomiya)のみ確定、他は※要確定。
+   campaign用ローマ字は候補者マスター config タブと一致（2026-07-14時点の確定値）。
    =========================================================== */
 
 const TIMEREX_BASE = "https://timerex.net/s/SOCIALSQUARE";
 
 const CHANNELS = [
-  { key:"listing",  label:"リスティング広告",   source:"google",       medium:"cpc",         hint:"Google検索広告" },
-  { key:"mailmag",  label:"メルマガ",           source:"mailmagazine", medium:"email",       hint:"Benchmark配信" },
-  { key:"line",     label:"LINE個別送付",       source:"line",         medium:"messaging",   hint:"LINEで候補者へ送付" },
-  { key:"sns_ad",   label:"SNS広告",           source:"instagram",    medium:"paid_social", hint:"Meta/Instagram広告（7月以降）" },
-  { key:"sns_org",  label:"SNSオーガニック",   source:"instagram",    medium:"social",      hint:"通常投稿" },
-  { key:"gbp",      label:"GBP予約導線",       source:"gbp",          medium:"referral",    hint:"Googleビジネスプロフィール" },
-  { key:"offline",  label:"チラシ・オフライン", source:"flyer",        medium:"offline",     hint:"パンフ/QR/ポスティングなど" },
+  { key:"flyer",   group:"主な用途", label:"チラシ・パンフレットに印刷する",
+    source:"flyer",       medium:"offline",     hint:"ポスティング・設置パンフ・QR印刷物" },
+  { key:"mailmag", group:"主な用途", label:"メールで送る",
+    source:"mailmagazine", medium:"email",       hint:"Benchmark配信・個別メール" },
+  { key:"line",    group:"主な用途", label:"LINEで送る",
+    source:"line",        medium:"messaging",   hint:"LINEで候補者へ送付" },
+  { key:"gbp",     group:"主な用途", label:"Googleビジネスプロフィールに登録する",
+    source:"gbp",         medium:"referral",    campaignPrefix:"gbp",
+    hint:"GBPのWebサイトリンク・予約リンク" },
+  { key:"sns_org", group:"主な用途", label:"SNSに投稿する",
+    source:"instagram",   medium:"social",      hint:"通常投稿・プロフィールリンク" },
+  { key:"listing", group:"広告",     label:"検索広告の遷移先にする",
+    source:"google",      medium:"cpc",         hint:"Google検索広告" },
+  { key:"sns_ad",  group:"広告",     label:"SNS広告の遷移先にする",
+    source:"instagram",   medium:"paid_social", hint:"Meta/Instagram広告" },
+  { key:"branch",  group:"その他",   label:"上のどれでもない（対面・口頭で伝える等）",
+    source:"branch",      medium:"offline",     campaignPrefix:"branch",
+    hint:"最終手段。チラシ・メール・LINEに使うときは上から選び直す" },
 ];
 
 const LOCATIONS = [
   { label:"秋田山王",   roma:"akita_sanno",
-    bookings:[ {type:"見学", id:"3544f412"} ] },
+    bookings:[ {type:"見学", id:"3544f412"},
+               {type:"個別ご相談会", id:"165b101b"} ] },
   { label:"秋田駅前",   roma:"akita_ekimae",
     bookings:[ {type:"見学", id:"58db8a18"},
-               {type:"個別相談（ポスティング）", id:"c0330caa"},
-               {type:"個別相談（手配り）", id:"c83576eb"} ] },
+               {type:"個別ご相談会", id:"798b74e2"} ] },
   { label:"内郷",       roma:"uchigo",
-    bookings:[ {type:"見学", id:"7ce796e8"} ] },
+    bookings:[ {type:"見学", id:"7ce796e8"},
+               {type:"個別ご相談会", id:"37c3309b"} ] },
   { label:"上荒川",     roma:"kamiarakawa",
-    bookings:[ {type:"見学", id:"84f41484"} ] },
+    bookings:[ {type:"見学", id:"84f41484"},
+               {type:"個別ご相談会", id:"842e53d1"} ] },
   { label:"郡山",       roma:"koriyama",
-    bookings:[ {type:"見学", id:"9a9109c3"} ] },
+    bookings:[ {type:"見学", id:"9a9109c3"},
+               {type:"個別ご相談会", id:"e40f9b90"} ] },
   { label:"郡山駅前",   roma:"koriyama_ekimae",
-    bookings:[ {type:"見学", id:"fb613951"} ] },
+    bookings:[ {type:"見学", id:"fb613951"},
+               {type:"個別ご相談会", id:"b1dfdf23"} ] },
   { label:"草加谷塚",   roma:"soka_yatsuka",
-    bookings:[ {type:"見学", id:"3cc40556"} ] },
+    bookings:[ {type:"見学", id:"3cc40556"},
+               {type:"個別ご相談会", id:"0c2c466c"} ] },
   { label:"西宮",       roma:"nishinomiya",
     bookings:[ {type:"見学", id:"cdca3ebd"},
-               {type:"個別相談", id:"dd974f49"} ] },
+               {type:"個別ご相談会", id:"dd974f49"} ] },
   { label:"尼崎",       roma:"amagasaki",
-    bookings:[ {type:"見学", id:"4414884d"} ] },
+    bookings:[ {type:"見学", id:"4414884d"},
+               {type:"個別ご相談会", id:"c476c2a7"} ] },
   { label:"上熊本",     roma:"kamikumamoto",
-    bookings:[ {type:"見学", id:"4cf8cda5"} ] },
+    bookings:[ {type:"見学", id:"4cf8cda5"},
+               {type:"個別ご相談会", id:"2c076df4"} ] },
   { label:"上乃裏",     roma:"kaminoura",
-    bookings:[ {type:"見学", id:"baf154a0"} ] },
+    bookings:[ {type:"見学", id:"baf154a0"},
+               {type:"個別ご相談会", id:"989ca075"} ] },
   { label:"水前寺",     roma:"suizenji",
-    bookings:[ {type:"見学", id:"a2f305f4"} ] },
+    bookings:[ {type:"見学", id:"a2f305f4"},
+               {type:"個別ご相談会", id:"d2123a2d"} ] },
 ];
 
 /* ===========================================================
@@ -212,7 +239,18 @@ const $ = id => document.getElementById(id);
 
 function init(){
   LOCATIONS.forEach((l,i)=>$("location").add(new Option(l.label,i)));
-  CHANNELS.forEach((c,i)=>$("channel").add(new Option(c.label,i)));
+  /* optgroup単位で描画。value は元配列のインデックスを維持する（採番ずれ防止） */
+  $("channel").add(new Option("使う場所を選んでください",""));
+  const groups={};
+  CHANNELS.forEach((c,i)=>{
+    if(!groups[c.group]){
+      groups[c.group]=document.createElement("optgroup");
+      groups[c.group].label=c.group;
+      $("channel").appendChild(groups[c.group]);
+    }
+    groups[c.group].appendChild(new Option(c.label,i));
+  });
+  $("channel").value="";
   const now=new Date();
   $("ym").value = now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
   $("location").addEventListener("input",refreshBookings);
@@ -250,13 +288,27 @@ function current(){
   return {loc,bk,ch,ym,content};
 }
 
+/* 常設導線（campaignPrefix あり）は 媒体_拠点、都度導線は 年月_拠点 */
+function campaignOf(loc, ch, ym){
+  return ch.campaignPrefix
+    ? `${ch.campaignPrefix}_${loc.roma}`
+    : `${ym}_${loc.roma}`;
+}
+
 function build(){
   const {loc,bk,ch,ym,content}=current();
+  if(!ch){
+    $("channelHint").textContent="";
+    $("ym").disabled=false;
+    $("ymHint").textContent="";
+    return null;
+  }
   $("channelHint").textContent = ch.hint;
-  $("bookingHint").textContent = loc.bookings.length>1 ? "この拠点は予約タイプが複数あります" : "";
-  if(!ym) return null;
+  $("ym").disabled = !!ch.campaignPrefix;
+  $("ymHint").textContent = ch.campaignPrefix ? "常設導線のため年月は付きません" : "";
+  if(!ch.campaignPrefix && !ym) return null;
   const params = new URLSearchParams({
-    utm_source: ch.source, utm_medium: ch.medium, utm_campaign: ym+"_"+loc.roma,
+    utm_source: ch.source, utm_medium: ch.medium, utm_campaign: campaignOf(loc, ch, ym),
   });
   if(content) params.set("utm_content", content);
   return `${TIMEREX_BASE}/${bk.id}?${params.toString()}`;
@@ -264,11 +316,14 @@ function build(){
 
 function renderBreakdown(){
   const {loc,bk,ch,ym,content}=current();
+  if(!ch){ $("breakdown").innerHTML=""; return; }
   const rows=[
     ["予約slug", bk.id, `${loc.label} / ${bk.type}`],
     ["utm_source", ch.source, ch.label],
     ["utm_medium", ch.medium, ""],
-    ["utm_campaign", (ym||"——")+"_"+loc.roma, `年月 ${ym||"未入力"} ＋ 拠点 ${loc.roma}`],
+    ["utm_campaign",
+      ch.campaignPrefix ? campaignOf(loc, ch, ym) : (ym||"——")+"_"+loc.roma,
+      ch.campaignPrefix ? "常設導線のため年月なし" : `年月 ${ym||"未入力"} ＋ 拠点 ${loc.roma}`],
     ["utm_content", content || "（なし）", content ? "手入力" : ""],
   ];
   $("breakdown").innerHTML = rows.map(([k,v,s])=>
@@ -279,7 +334,15 @@ function renderBreakdown(){
 let qrShown=false;
 function render(){
   const url=build();
-  $("url").textContent = url || "—";
+  const {loc,bk,ch}=current();
+  $("url").textContent = url || (ch ? "—" : "使う場所を選んでください");
+  ["copy","qrbtn","shortbtn"].forEach(id=>$(id).disabled = !ch);
+  $("branchNote").textContent = (ch && ch.campaignPrefix==="branch")
+    ? "流入元は「拠点手渡し」としてまとめて計上されます。チラシ・メール・LINEに使う場合は選び直してください。"
+    : "";
+  $("usageNote").textContent = url
+    ? `このURLは「${loc.label}／${bk.type}／${ch.label}」専用です。別の用途に使うときは作り直してください。`
+    : "";
   $("copied").textContent="";
   $("shortwrap").style.display="none";
   $("copiedshort").textContent="";
