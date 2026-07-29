@@ -165,24 +165,37 @@
 const TIMEREX_BASE = "https://timerex.net/s/SOCIALSQUARE";
 
 const CHANNELS = [
-  { key:"flyer",   group:"主な用途", label:"チラシ・パンフレットに印刷する",
+  { key:"flyer",     group:"よく使う", label:"チラシ・パンフレットに印刷する",
     source:"flyer",       medium:"offline",     hint:"ポスティング・設置パンフ・QR印刷物" },
-  { key:"mailmag", group:"主な用途", label:"メールで送る",
-    source:"mailmagazine", medium:"email",       hint:"Benchmark配信・個別メール" },
-  { key:"line",    group:"主な用途", label:"LINEで送る",
-    source:"line",        medium:"messaging",   hint:"LINEで候補者へ送付" },
-  { key:"gbp",     group:"主な用途", label:"Googleビジネスプロフィールに登録する",
+  { key:"mailmag",   group:"よく使う", label:"メールで送る",
+    source:"mailmagazine", medium:"email",      hint:"Benchmark配信・個別メール" },
+  { key:"line_msg",  group:"よく使う", label:"LINEで個別に送る",
+    source:"line",        medium:"messaging",   hint:"担当者から候補者へ個別に送付" },
+  { key:"gbp",       group:"よく使う", label:"Googleビジネスプロフィールに登録する",
     source:"gbp",         medium:"referral",    campaignPrefix:"gbp",
     hint:"GBPのWebサイトリンク・予約リンク" },
-  { key:"sns_org", group:"主な用途", label:"SNSに投稿する",
+
+  { key:"sns_ig",    group:"SNS・公式アカウント", label:"Instagramに投稿する",
     source:"instagram",   medium:"social",      hint:"通常投稿・プロフィールリンク" },
-  { key:"listing", group:"広告",     label:"検索広告の遷移先にする",
+  { key:"sns_fb",    group:"SNS・公式アカウント", label:"Facebookに投稿する",
+    source:"facebook",    medium:"social",      hint:"通常投稿" },
+  { key:"sns_x",     group:"SNS・公式アカウント", label:"Xに投稿する",
+    source:"x",           medium:"social",      hint:"通常投稿" },
+  { key:"line_bc",   group:"SNS・公式アカウント", label:"LINE公式アカウントで配信する",
+    source:"line",        medium:"broadcast",   hint:"一斉配信。個別送付とは分けて計測する" },
+
+  { key:"ad_search", group:"広告", label:"検索広告の遷移先にする",
     source:"google",      medium:"cpc",         hint:"Google検索広告" },
-  { key:"sns_ad",  group:"広告",     label:"SNS広告の遷移先にする",
-    source:"instagram",   medium:"paid_social", hint:"Meta/Instagram広告" },
-  { key:"branch",  group:"その他",   label:"上のどれでもない（対面・口頭で伝える等）",
+  { key:"ad_meta",   group:"広告", label:"Meta広告（Facebook・Instagram）の遷移先にする",
+    source:"meta",        medium:"paid_social", hint:"両面に配信されるため meta で受ける" },
+  { key:"ad_x",      group:"広告", label:"X広告の遷移先にする",
+    source:"x",           medium:"paid_social", hint:"未稼働。枠のみ用意" },
+  { key:"ad_line",   group:"広告", label:"LINE広告の遷移先にする",
+    source:"line",        medium:"paid_social", hint:"未稼働。枠のみ用意" },
+
+  { key:"branch",    group:"その他", label:"上のどれでもない（対面・口頭で伝える等）",
     source:"branch",      medium:"offline",     campaignPrefix:"branch",
-    hint:"最終手段。チラシ・メール・LINEに使うときは上から選び直す" },
+    hint:"最終手段。上に当てはまるものがあればそちらを選ぶ" },
 ];
 
 const LOCATIONS = [
