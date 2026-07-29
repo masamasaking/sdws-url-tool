@@ -77,7 +77,6 @@
 
       <label>予約タイプ</label>
       <select id="booking"></select>
-      <div class="hint" id="bookingHint"></div>
 
       <label>チャネル（流入元）</label>
       <select id="channel"></select>
@@ -188,32 +187,41 @@ const CHANNELS = [
 
 const LOCATIONS = [
   { label:"秋田山王",   roma:"akita_sanno",
-    bookings:[ {type:"見学", id:"3544f412"} ] },
+    bookings:[ {type:"見学", id:"3544f412"},
+               {type:"個別ご相談会", id:"165b101b"} ] },
   { label:"秋田駅前",   roma:"akita_ekimae",
     bookings:[ {type:"見学", id:"58db8a18"},
-               {type:"個別相談（ポスティング）", id:"c0330caa"},
-               {type:"個別相談（手配り）", id:"c83576eb"} ] },
+               {type:"個別ご相談会", id:"798b74e2"} ] },
   { label:"内郷",       roma:"uchigo",
-    bookings:[ {type:"見学", id:"7ce796e8"} ] },
+    bookings:[ {type:"見学", id:"7ce796e8"},
+               {type:"個別ご相談会", id:"37c3309b"} ] },
   { label:"上荒川",     roma:"kamiarakawa",
-    bookings:[ {type:"見学", id:"84f41484"} ] },
+    bookings:[ {type:"見学", id:"84f41484"},
+               {type:"個別ご相談会", id:"842e53d1"} ] },
   { label:"郡山",       roma:"koriyama",
-    bookings:[ {type:"見学", id:"9a9109c3"} ] },
+    bookings:[ {type:"見学", id:"9a9109c3"},
+               {type:"個別ご相談会", id:"e40f9b90"} ] },
   { label:"郡山駅前",   roma:"koriyama_ekimae",
-    bookings:[ {type:"見学", id:"fb613951"} ] },
+    bookings:[ {type:"見学", id:"fb613951"},
+               {type:"個別ご相談会", id:"b1dfdf23"} ] },
   { label:"草加谷塚",   roma:"soka_yatsuka",
-    bookings:[ {type:"見学", id:"3cc40556"} ] },
+    bookings:[ {type:"見学", id:"3cc40556"},
+               {type:"個別ご相談会", id:"0c2c466c"} ] },
   { label:"西宮",       roma:"nishinomiya",
     bookings:[ {type:"見学", id:"cdca3ebd"},
-               {type:"個別相談", id:"dd974f49"} ] },
+               {type:"個別ご相談会", id:"dd974f49"} ] },
   { label:"尼崎",       roma:"amagasaki",
-    bookings:[ {type:"見学", id:"4414884d"} ] },
+    bookings:[ {type:"見学", id:"4414884d"},
+               {type:"個別ご相談会", id:"c476c2a7"} ] },
   { label:"上熊本",     roma:"kamikumamoto",
-    bookings:[ {type:"見学", id:"4cf8cda5"} ] },
+    bookings:[ {type:"見学", id:"4cf8cda5"},
+               {type:"個別ご相談会", id:"2c076df4"} ] },
   { label:"上乃裏",     roma:"kaminoura",
-    bookings:[ {type:"見学", id:"baf154a0"} ] },
+    bookings:[ {type:"見学", id:"baf154a0"},
+               {type:"個別ご相談会", id:"989ca075"} ] },
   { label:"水前寺",     roma:"suizenji",
-    bookings:[ {type:"見学", id:"a2f305f4"} ] },
+    bookings:[ {type:"見学", id:"a2f305f4"},
+               {type:"個別ご相談会", id:"d2123a2d"} ] },
 ];
 
 /* ===========================================================
@@ -289,7 +297,6 @@ function campaignOf(loc, ch, ym){
 
 function build(){
   const {loc,bk,ch,ym,content}=current();
-  $("bookingHint").textContent = loc.bookings.length>1 ? "この拠点は予約タイプが複数あります" : "";
   if(!ch){
     $("channelHint").textContent="";
     $("ym").disabled=false;
