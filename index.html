@@ -27,6 +27,7 @@
   select,input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;
     font-size:15px;background:#fff;color:var(--ink);-webkit-appearance:none;appearance:none;}
   select:focus,input:focus{outline:none;border-color:var(--accent);}
+  input:disabled{background:#eef1f2;color:var(--sub);}
   .hint{font-size:12px;color:var(--sub);margin-top:3px;}
   .urlbox{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px;
     font-size:13px;word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;color:#16383a;}
@@ -83,6 +84,7 @@
 
       <label>年月</label>
       <input id="ym" type="month">
+      <div class="hint" id="ymHint"></div>
 
       <label>テンプレ名 / 補足（任意・utm_content）</label>
       <input id="content" type="text" placeholder="例 location_report（空欄でOK）">
@@ -92,10 +94,12 @@
     <div class="card">
       <label>生成URL</label>
       <div class="urlbox" id="url">—</div>
+      <div class="hint" id="usageNote"></div>
+      <div class="hint">拠点に共有するときは短縮URLを推奨</div>
       <div class="btns">
-        <button class="act primary" id="copy">URLをコピー</button>
+        <button class="act primary" id="shortbtn">短縮URLを作る</button>
+        <button class="act ghost" id="copy">URLをコピー</button>
         <button class="act ghost" id="qrbtn">QRを表示</button>
-        <button class="act ghost" id="shortbtn">短縮URLを作る</button>
         <span class="copied" id="copied"></span>
       </div>
       <div id="qr"></div>
@@ -123,7 +127,7 @@
       <ul class="rules">
         <li>必須は <code>utm_source</code> / <code>utm_medium</code> / <code>utm_campaign</code> の3本。</li>
         <li><code>utm_content</code> は任意。テンプレ別などを分けたいときだけ付ける。</li>
-        <li><code>utm_campaign</code> は <code>年月_拠点ローマ字</code> で自動生成（例 <code>202606_nishinomiya</code>）。</li>
+        <li><code>utm_campaign</code> は <code>年月_拠点ローマ字</code> で自動生成（例 <code>202606_nishinomiya</code>）。常設導線（拠点手渡し・GBP）だけは年月なしの <code>媒体_拠点ローマ字</code>（例 <code>gbp_nishinomiya</code>）。</li>
         <li><code>utm_source</code> と <code>utm_medium</code> はチャネルを選ぶとセットで決まる（手打ち禁止＝表記ゆれ防止）。</li>
         <li>予約ページは <code>https://timerex.net/s/SOCIALSQUARE/{slug}</code>。slugは拠点・予約タイプごとに固定。</li>
       </ul>
@@ -143,7 +147,7 @@
         <thead><tr><th>拠点</th><th>campaignローマ字</th><th>予約タイプ</th></tr></thead>
         <tbody></tbody>
       </table>
-      <div class="warnote">campaignローマ字は西宮(nishinomiya)のみ確定。他は推定値。確定辞書に合わせて差し替え予定。</div>
+      <div class="warnote">拠点ローマ字は候補者マスター config タブと一致（2026-07-14時点の確定値）。</div>
     </div>
   </div>
 </div>
@@ -152,18 +156,23 @@
 /* ===========================================================
    辞書（唯一の正）。ここを更新すれば生成もルール表示も同時に変わる。
    予約slugは 2026-06-30 にTimeRex管理画面から取得した実値。
-   campaign用ローマ字は西宮(nishinomiya)のみ確定、他は※要確定。
+   campaign用ローマ字は候補者マスター config タブと一致（2026-07-14時点の確定値）。
    =========================================================== */
 
 const TIMEREX_BASE = "https://timerex.net/s/SOCIALSQUARE";
 
 const CHANNELS = [
+  { key:"branch",   label:"拠点手渡し（汎用）", source:"branch",       medium:"offline",
+    campaignPrefix:"branch",
+    hint:"迷ったらこれ。拠点で対面・手渡しで案内するとき" },
   { key:"listing",  label:"リスティング広告",   source:"google",       medium:"cpc",         hint:"Google検索広告" },
   { key:"mailmag",  label:"メルマガ",           source:"mailmagazine", medium:"email",       hint:"Benchmark配信" },
   { key:"line",     label:"LINE個別送付",       source:"line",         medium:"messaging",   hint:"LINEで候補者へ送付" },
   { key:"sns_ad",   label:"SNS広告",           source:"instagram",    medium:"paid_social", hint:"Meta/Instagram広告（7月以降）" },
   { key:"sns_org",  label:"SNSオーガニック",   source:"instagram",    medium:"social",      hint:"通常投稿" },
-  { key:"gbp",      label:"GBP予約導線",       source:"gbp",          medium:"referral",    hint:"Googleビジネスプロフィール" },
+  { key:"gbp",      label:"GBP予約導線",       source:"gbp",          medium:"referral",
+    campaignPrefix:"gbp",
+    hint:"Googleビジネスプロフィール" },
   { key:"offline",  label:"チラシ・オフライン", source:"flyer",        medium:"offline",     hint:"パンフ/QR/ポスティングなど" },
 ];
 
@@ -250,13 +259,22 @@ function current(){
   return {loc,bk,ch,ym,content};
 }
 
+/* 常設導線（campaignPrefix あり）は 媒体_拠点、都度導線は 年月_拠点 */
+function campaignOf(loc, ch, ym){
+  return ch.campaignPrefix
+    ? `${ch.campaignPrefix}_${loc.roma}`
+    : `${ym}_${loc.roma}`;
+}
+
 function build(){
   const {loc,bk,ch,ym,content}=current();
   $("channelHint").textContent = ch.hint;
   $("bookingHint").textContent = loc.bookings.length>1 ? "この拠点は予約タイプが複数あります" : "";
-  if(!ym) return null;
+  $("ym").disabled = !!ch.campaignPrefix;
+  $("ymHint").textContent = ch.campaignPrefix ? "常設導線のため年月は付きません" : "";
+  if(!ch.campaignPrefix && !ym) return null;
   const params = new URLSearchParams({
-    utm_source: ch.source, utm_medium: ch.medium, utm_campaign: ym+"_"+loc.roma,
+    utm_source: ch.source, utm_medium: ch.medium, utm_campaign: campaignOf(loc, ch, ym),
   });
   if(content) params.set("utm_content", content);
   return `${TIMEREX_BASE}/${bk.id}?${params.toString()}`;
@@ -268,7 +286,9 @@ function renderBreakdown(){
     ["予約slug", bk.id, `${loc.label} / ${bk.type}`],
     ["utm_source", ch.source, ch.label],
     ["utm_medium", ch.medium, ""],
-    ["utm_campaign", (ym||"——")+"_"+loc.roma, `年月 ${ym||"未入力"} ＋ 拠点 ${loc.roma}`],
+    ["utm_campaign",
+      ch.campaignPrefix ? campaignOf(loc, ch, ym) : (ym||"——")+"_"+loc.roma,
+      ch.campaignPrefix ? "常設導線のため年月なし" : `年月 ${ym||"未入力"} ＋ 拠点 ${loc.roma}`],
     ["utm_content", content || "（なし）", content ? "手入力" : ""],
   ];
   $("breakdown").innerHTML = rows.map(([k,v,s])=>
@@ -279,7 +299,11 @@ function renderBreakdown(){
 let qrShown=false;
 function render(){
   const url=build();
+  const {loc,bk,ch}=current();
   $("url").textContent = url || "—";
+  $("usageNote").textContent = url
+    ? `このURLは「${loc.label}／${bk.type}／${ch.label}」専用です。別の用途に使うときは作り直してください。`
+    : "";
   $("copied").textContent="";
   $("shortwrap").style.display="none";
   $("copiedshort").textContent="";
