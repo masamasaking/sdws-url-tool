@@ -287,9 +287,9 @@ function buildRuleTables(){
    ブラウザに確認ページを出す仕様で、作ってすぐ渡す運用と噛み合わなかった。 */
 function shorten(){
   if(!build()) return;
-  const {bk,ch,ym,content}=current();
+  const {loc,bk,ch,ym,content}=current();
   $("shortwrap").style.display="";
-  $("shorturl").textContent = REDIRECT_BASE + encodeCode(bk, ch, ym, content);
+  $("shorturl").textContent = REDIRECT_BASE + encodeCode(loc, bk, ch, ym, content);
   $("copiedshort").textContent="";
 }
 
