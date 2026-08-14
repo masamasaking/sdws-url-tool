@@ -17,76 +17,76 @@ const REDIRECT_BASE = "https://s.sdws.jp/r/?c=";
 const TIMEREX_BASE = "https://timerex.net/s/SOCIALSQUARE";
 
 const CHANNELS = [
-  { key:"flyer",     group:"よく使う", label:"チラシ・パンフレットに印刷する",
+  { key:"flyer", code:"fl",     group:"よく使う", label:"チラシ・パンフレットに印刷する",
     source:"flyer",       medium:"offline",     hint:"ポスティング・設置パンフ・QR印刷物" },
-  { key:"mailmag",   group:"よく使う", label:"メールで送る",
+  { key:"mailmag", code:"ml",   group:"よく使う", label:"メールで送る",
     source:"mailmagazine", medium:"email",      hint:"Benchmark配信・個別メール" },
-  { key:"line_msg",  group:"よく使う", label:"LINEで個別に送る",
+  { key:"line_msg", code:"lm",  group:"よく使う", label:"LINEで個別に送る",
     source:"line",        medium:"messaging",   hint:"担当者から候補者へ個別に送付" },
-  { key:"gbp",       group:"よく使う", label:"Googleビジネスプロフィールに登録する",
+  { key:"gbp", code:"gb",       group:"よく使う", label:"Googleビジネスプロフィールに登録する",
     source:"gbp",         medium:"referral",    campaignPrefix:"gbp",
     hint:"GBPのWebサイトリンク・予約リンク" },
 
-  { key:"sns_ig",    group:"SNS・公式アカウント", label:"Instagramに投稿する",
+  { key:"sns_ig", code:"ig",    group:"SNS・公式アカウント", label:"Instagramに投稿する",
     source:"instagram",   medium:"social",      hint:"通常投稿・プロフィールリンク" },
-  { key:"sns_fb",    group:"SNS・公式アカウント", label:"Facebookに投稿する",
+  { key:"sns_fb", code:"fb",    group:"SNS・公式アカウント", label:"Facebookに投稿する",
     source:"facebook",    medium:"social",      hint:"通常投稿" },
-  { key:"sns_x",     group:"SNS・公式アカウント", label:"Xに投稿する",
+  { key:"sns_x", code:"sx",     group:"SNS・公式アカウント", label:"Xに投稿する",
     source:"x",           medium:"social",      hint:"通常投稿" },
-  { key:"line_bc",   group:"SNS・公式アカウント", label:"LINE公式アカウントで配信する",
+  { key:"line_bc", code:"lb",   group:"SNS・公式アカウント", label:"LINE公式アカウントで配信する",
     source:"line",        medium:"broadcast",   hint:"一斉配信。個別送付とは分けて計測する" },
 
-  { key:"ad_search", group:"広告（マーケ担当が使用）", label:"検索広告の遷移先にする",
+  { key:"ad_search", code:"pg", group:"広告（マーケ担当が使用）", label:"検索広告の遷移先にする",
     source:"google",      medium:"cpc",         hint:"Google検索広告" },
-  { key:"ad_meta",   group:"広告（マーケ担当が使用）", label:"Meta広告（Facebook・Instagram）の遷移先にする",
+  { key:"ad_meta", code:"pm",   group:"広告（マーケ担当が使用）", label:"Meta広告（Facebook・Instagram）の遷移先にする",
     source:"meta",        medium:"paid_social", hint:"両面に配信されるため meta で受ける" },
-  { key:"ad_x",      group:"広告（マーケ担当が使用）", label:"X広告の遷移先にする",
+  { key:"ad_x", code:"px",      group:"広告（マーケ担当が使用）", label:"X広告の遷移先にする",
     source:"x",           medium:"paid_social", hint:"未稼働。枠のみ用意" },
-  { key:"ad_line",   group:"広告（マーケ担当が使用）", label:"LINE広告の遷移先にする",
+  { key:"ad_line", code:"pl",   group:"広告（マーケ担当が使用）", label:"LINE広告の遷移先にする",
     source:"line",        medium:"paid_social", hint:"未稼働。枠のみ用意" },
 
-  { key:"branch",    group:"その他", label:"上のどれでもない（対面・口頭で伝える等）",
+  { key:"branch", code:"br",    group:"その他", label:"上のどれでもない（対面・口頭で伝える等）",
     source:"branch",      medium:"offline",     campaignPrefix:"branch",
     hint:"最終手段。上に当てはまるものがあればそちらを選ぶ" },
 ];
 
 const LOCATIONS = [
-  { label:"秋田山王",   roma:"akita_sanno",
-    bookings:[ {type:"見学", id:"3544f412"},
-               {type:"個別ご相談会", id:"165b101b"} ] },
-  { label:"秋田駅前",   roma:"akita_ekimae",
-    bookings:[ {type:"見学", id:"58db8a18"},
-               {type:"個別ご相談会", id:"798b74e2"} ] },
-  { label:"内郷",       roma:"uchigo",
-    bookings:[ {type:"見学", id:"7ce796e8"},
-               {type:"個別ご相談会", id:"37c3309b"} ] },
-  { label:"上荒川",     roma:"kamiarakawa",
-    bookings:[ {type:"見学", id:"84f41484"},
-               {type:"個別ご相談会", id:"842e53d1"} ] },
-  { label:"郡山",       roma:"koriyama",
-    bookings:[ {type:"見学", id:"9a9109c3"},
-               {type:"個別ご相談会", id:"e40f9b90"} ] },
-  { label:"郡山駅前",   roma:"koriyama_ekimae",
-    bookings:[ {type:"見学", id:"fb613951"},
-               {type:"個別ご相談会", id:"b1dfdf23"} ] },
-  { label:"草加谷塚",   roma:"soka_yatsuka",
-    bookings:[ {type:"見学", id:"3cc40556"},
-               {type:"個別ご相談会", id:"0c2c466c"} ] },
-  { label:"西宮",       roma:"nishinomiya",
-    bookings:[ {type:"見学", id:"cdca3ebd"},
-               {type:"個別ご相談会", id:"dd974f49"} ] },
-  { label:"尼崎",       roma:"amagasaki",
-    bookings:[ {type:"見学", id:"4414884d"},
-               {type:"個別ご相談会", id:"c476c2a7"} ] },
-  { label:"上熊本",     roma:"kamikumamoto",
-    bookings:[ {type:"見学", id:"4cf8cda5"},
-               {type:"個別ご相談会", id:"2c076df4"} ] },
-  { label:"上乃裏",     roma:"kaminoura",
-    bookings:[ {type:"見学", id:"baf154a0"},
-               {type:"個別ご相談会", id:"989ca075"} ] },
-  { label:"水前寺",     roma:"suizenji",
-    bookings:[ {type:"見学", id:"a2f305f4"},
-               {type:"個別ご相談会", id:"d2123a2d"} ] },
+  { label:"秋田山王",   roma:"akita_sanno", code:"as",
+    bookings:[ {type:"見学", code:"k", id:"3544f412"},
+               {type:"個別ご相談会", code:"s", id:"165b101b"} ] },
+  { label:"秋田駅前",   roma:"akita_ekimae", code:"ae",
+    bookings:[ {type:"見学", code:"k", id:"58db8a18"},
+               {type:"個別ご相談会", code:"s", id:"798b74e2"} ] },
+  { label:"内郷",       roma:"uchigo", code:"uc",
+    bookings:[ {type:"見学", code:"k", id:"7ce796e8"},
+               {type:"個別ご相談会", code:"s", id:"37c3309b"} ] },
+  { label:"上荒川",     roma:"kamiarakawa", code:"ka",
+    bookings:[ {type:"見学", code:"k", id:"84f41484"},
+               {type:"個別ご相談会", code:"s", id:"842e53d1"} ] },
+  { label:"郡山",       roma:"koriyama", code:"ko",
+    bookings:[ {type:"見学", code:"k", id:"9a9109c3"},
+               {type:"個別ご相談会", code:"s", id:"e40f9b90"} ] },
+  { label:"郡山駅前",   roma:"koriyama_ekimae", code:"ke",
+    bookings:[ {type:"見学", code:"k", id:"fb613951"},
+               {type:"個別ご相談会", code:"s", id:"b1dfdf23"} ] },
+  { label:"草加谷塚",   roma:"soka_yatsuka", code:"sy",
+    bookings:[ {type:"見学", code:"k", id:"3cc40556"},
+               {type:"個別ご相談会", code:"s", id:"0c2c466c"} ] },
+  { label:"西宮",       roma:"nishinomiya", code:"ni",
+    bookings:[ {type:"見学", code:"k", id:"cdca3ebd"},
+               {type:"個別ご相談会", code:"s", id:"dd974f49"} ] },
+  { label:"尼崎",       roma:"amagasaki", code:"am",
+    bookings:[ {type:"見学", code:"k", id:"4414884d"},
+               {type:"個別ご相談会", code:"s", id:"c476c2a7"} ] },
+  { label:"上熊本",     roma:"kamikumamoto", code:"km",
+    bookings:[ {type:"見学", code:"k", id:"4cf8cda5"},
+               {type:"個別ご相談会", code:"s", id:"2c076df4"} ] },
+  { label:"上乃裏",     roma:"kaminoura", code:"kn",
+    bookings:[ {type:"見学", code:"k", id:"baf154a0"},
+               {type:"個別ご相談会", code:"s", id:"989ca075"} ] },
+  { label:"水前寺",     roma:"suizenji", code:"sz",
+    bookings:[ {type:"見学", code:"k", id:"a2f305f4"},
+               {type:"個別ご相談会", code:"s", id:"d2123a2d"} ] },
 ];
 
 /* ===========================================================
@@ -108,14 +108,22 @@ function campaignOf(loc, ch, ym){
 }
 
 /* ===========================================================
-   短縮コード：<予約slug>-<チャネルkey>-<年月>[-<補足>]
-   配列の並び順ではなく slug と key で引くので、あとで辞書に項目を足しても
-   すでに配布したURLの行き先は変わらない（印刷物・送信済みリンクの保護）。
-   常設導線（GBP・拠点手渡し）は年月を持たないので、その枠は空になる。
+   短縮コード：<拠点2字+予約タイプ1字>-<チャネル2字>-<年月4字>[-<補足>]
+   例 nik-ml-2608 ＝ 西宮・見学・メール・2026年8月
+
+   上の code は固定値。配列の並び順から作らないので、あとで辞書に拠点や
+   チャネルを足しても、すでに配布したURLの行き先は変わらない
+   （印刷物・送信済みリンクの保護）。**一度振った code は変えない・使い回さない。**
+   常設導線（GBP・拠点手渡し）は年月を持たないので、その枠ごと落とす。
+
+   2026-08-14 以前に発行した長い形式（予約slug-チャネルkey-年月6字）も
+   decodeCode 側で受け続ける。
    =========================================================== */
 
-function encodeCode(bk, ch, ym, content){
-  const parts = [bk.id, ch.key, ch.campaignPrefix ? "" : ym];
+function encodeCode(loc, bk, ch, ym, content){
+  /* ym は "2026-08" 形式でも "202608" でも来るので、末尾4桁（YYMM）だけ使う */
+  const ym4 = ch.campaignPrefix ? "" : String(ym || "").replace("-", "").slice(2);
+  const parts = [loc.code + bk.code, ch.code, ym4];
   if(content) parts.push(encodeURIComponent(content));
   while(parts.length > 2 && parts[parts.length-1] === "") parts.pop();
   return parts.join("-");
@@ -131,13 +139,20 @@ function codeFromUrl(href){
    任意の外部サイトへ飛ばされる余地はない。 */
 function decodeCode(code){
   const p = String(code || "").split("-");
-  const ch = CHANNELS.find(c => c.key === p[1]);
-  const ym = p[2] || "";
   const content = p.length > 3 ? decodeURIComponent(p.slice(3).join("-")) : "";
+  /* 先頭が8桁の16進なら旧形式（予約slug-チャネルkey-年月6字） */
+  const isOld = /^[0-9a-f]{8}$/.test(p[0] || "");
+  const ch = isOld ? CHANNELS.find(c => c.key === p[1])
+                   : CHANNELS.find(c => c.code === p[1]);
   let loc = null, bk = null;
-  LOCATIONS.forEach(l => l.bookings.forEach(b => { if(b.id === p[0]){ loc = l; bk = b; } }));
+  LOCATIONS.forEach(l => l.bookings.forEach(b => {
+    if(isOld ? b.id === p[0] : l.code + b.code === p[0]){ loc = l; bk = b; }
+  }));
   if(!ch || !loc || !bk) return null;
-  if(!ch.campaignPrefix && !/^\d{6}$/.test(ym)) return null;
+  /* 旧は 202608、新は 2608。内部では6桁に揃える */
+  const raw = p[2] || "";
+  if(!ch.campaignPrefix && !(isOld ? /^\d{6}$/ : /^\d{4}$/).test(raw)) return null;
+  const ym = ch.campaignPrefix ? "" : (isOld ? raw : "20" + raw);
   const params = new URLSearchParams({
     utm_source: ch.source, utm_medium: ch.medium, utm_campaign: campaignOf(loc, ch, ym),
   });
