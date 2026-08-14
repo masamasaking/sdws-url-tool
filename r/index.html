@@ -19,29 +19,50 @@
 <body>
 <div class="wrap">
   <div class="box">
-    <h1 id="head">予約ページへ移動しています…</h1>
-    <p id="msg">切り替わらない場合は下のリンクを押してください。</p>
-    <p><a id="link" href="../">予約ページを開く</a></p>
+    <h1 id="head">リンクを確認しています…</h1>
+    <p id="msg">まもなく予約ページへ移動します。</p>
+    <p id="linkline" style="display:none"><a id="link" href="../">予約ページを開く</a></p>
+    <noscript>
+      <!-- JSが無効なら転送は起きない。「まもなく移動します」と並ぶと矛盾するので隠す。 -->
+      <style>#head,#msg{display:none}</style>
+      <p>このリンクを開くにはJavaScriptを有効にしてください。有効にできない場合は、
+         発行した担当者に予約ページのURLを直接聞いてください。</p>
+    </noscript>
   </div>
 </div>
 
 <script src="../dict.js"></script>
 <script>
-/* 拠点向け短縮URLの転送先。?c=<予約slug>-<チャネルkey>-<年月>[-<補足>] を
-   dict.js の辞書から組み立て直して TimeRex へ送る。
+/* 拠点向け短縮URLの転送先。?c=<拠点+予約タイプ>-<チャネル>-<年月>[-<補足>]
+   （旧形式 <予約slug>-<チャネルkey>-<年月6字> も可）を dict.js の辞書から
+   組み立て直して TimeRex へ送る。
    コードをURLとして扱わないので、外部サイトへ飛ばされることはない。 */
 (function(){
-  const hit = decodeCode(codeFromUrl(location.href));
-  if(!hit){
-    document.getElementById("head").textContent = "リンクが正しくありません";
-    document.getElementById("msg").textContent =
-      "URLが途中で切れている可能性があります。発行した担当者に、URL生成ツールで作り直してもらってください。";
-    document.getElementById("link").textContent = "URL生成ツールを開く";
-    return;
-  }
+  const head = document.getElementById("head");
+  const msg = document.getElementById("msg");
+  const linkline = document.getElementById("linkline");
   const a = document.getElementById("link");
+
+  const fail = () => {
+    head.textContent = "リンクが正しくありません";
+    msg.textContent = "URLが途中で切れている可能性があります。"
+      + "発行した担当者に、URL生成ツールで作り直してもらってください。";
+    a.href = "../";
+    a.textContent = "URL生成ツールを開く（担当者向け）";
+    linkline.style.display = "";
+  };
+
+  /* 壊れたURLを渡されても例外で止まらない。止まると利用者には
+     「移動しています」の表示のまま固まって見える。 */
+  let hit = null;
+  try { hit = decodeCode(codeFromUrl(location.href)); } catch(e) { hit = null; }
+  if(!hit){ fail(); return; }
+
+  head.textContent = "予約ページへ移動しています…";
+  msg.textContent = "切り替わらない場合は下のリンクを押してください。";
   a.href = hit.url;
   a.textContent = `${hit.loc.label}／${hit.bk.type} の予約ページを開く`;
+  linkline.style.display = "";
   location.replace(hit.url);
 })();
 </script>

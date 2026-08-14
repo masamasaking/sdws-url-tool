@@ -118,6 +118,8 @@ function campaignOf(loc, ch, ym){
 
    2026-08-14 以前に発行した長い形式（予約slug-チャネルkey-年月6字）も
    decodeCode 側で受け続ける。
+
+   年は下2桁しか持たないので、扱えるのは 2000〜2099年。
    =========================================================== */
 
 function encodeCode(loc, bk, ch, ym, content){
@@ -129,29 +131,50 @@ function encodeCode(loc, bk, ch, ym, content){
   return parts.join("-");
 }
 
-/* ?c= を優先し、古い #コード 形式のURLも受ける（配布済みリンクを切らないため）。 */
+/* ?c= を優先し、古い #コード 形式のURLも受ける（配布済みリンクを切らないため）。
+   ここで percent-encode を解く。decodeCode は「復号済みのコード」を受け取る前提で、
+   二重に解かない（補足に % が入ると URIError で転送が止まるため）。 */
 function codeFromUrl(href){
   const u = new URL(href);
   return u.searchParams.get("c") || decodeURIComponent(u.hash.replace(/^#/, ""));
 }
 
+/* 辞書の索引。code が重複していたら索引ごと無効にする。
+   重複を放置すると、配布済みURLの行き先が黙って別拠点に変わる。
+   黙って誤着地させるより、全部止めて気づかせるほうが被害が小さい。 */
+const CODE_INDEX = (function(){
+  const byCode = new Map(), bySlug = new Map(), chByCode = new Map(), chByKey = new Map();
+  let ok = true;
+  const put = (m, k, v) => { if(m.has(k)) ok = false; else m.set(k, v); };
+  LOCATIONS.forEach(l => l.bookings.forEach(b => {
+    put(byCode, l.code + b.code, { loc:l, bk:b });
+    put(bySlug, b.id, { loc:l, bk:b });
+  }));
+  CHANNELS.forEach(c => { put(chByCode, c.code, c); put(chByKey, c.key, c); });
+  return { ok, byCode, bySlug, chByCode, chByKey };
+})();
+
 /* 転送先は必ず辞書から組み立てる。コードの中身をURLとして扱わないので
    任意の外部サイトへ飛ばされる余地はない。 */
 function decodeCode(code){
+  if(!CODE_INDEX.ok) return null;
   const p = String(code || "").split("-");
-  const content = p.length > 3 ? decodeURIComponent(p.slice(3).join("-")) : "";
+  const content = p.length > 3 ? p.slice(3).join("-") : "";
   /* 先頭が8桁の16進なら旧形式（予約slug-チャネルkey-年月6字） */
   const isOld = /^[0-9a-f]{8}$/.test(p[0] || "");
-  const ch = isOld ? CHANNELS.find(c => c.key === p[1])
-                   : CHANNELS.find(c => c.code === p[1]);
-  let loc = null, bk = null;
-  LOCATIONS.forEach(l => l.bookings.forEach(b => {
-    if(isOld ? b.id === p[0] : l.code + b.code === p[0]){ loc = l; bk = b; }
-  }));
-  if(!ch || !loc || !bk) return null;
-  /* 旧は 202608、新は 2608。内部では6桁に揃える */
+  const ch = isOld ? CODE_INDEX.chByKey.get(p[1]) : CODE_INDEX.chByCode.get(p[1]);
+  const hit = isOld ? CODE_INDEX.bySlug.get(p[0]) : CODE_INDEX.byCode.get(p[0]);
+  if(!ch || !hit) return null;
+  const loc = hit.loc, bk = hit.bk;
+  /* 旧は 202608、新は 2608。内部では6桁に揃える。
+     月を検証しないと、崩れたURLが 202613 のような存在しない月のまま転送されてしまう。 */
   const raw = p[2] || "";
-  if(!ch.campaignPrefix && !(isOld ? /^\d{6}$/ : /^\d{4}$/).test(raw)) return null;
+  if(ch.campaignPrefix){
+    if(raw !== "") return null;           /* 常設導線に年月枠は無い */
+  }else{
+    const pat = isOld ? /^\d{4}(0[1-9]|1[0-2])$/ : /^\d{2}(0[1-9]|1[0-2])$/;
+    if(!pat.test(raw)) return null;
+  }
   const ym = ch.campaignPrefix ? "" : (isOld ? raw : "20" + raw);
   const params = new URLSearchParams({
     utm_source: ch.source, utm_medium: ch.medium, utm_campaign: campaignOf(loc, ch, ym),
