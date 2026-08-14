@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>予約ページへ移動しています</title>
+<style>
+  body{margin:0;background:#f4f6f7;color:#1f2a2e;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    line-height:1.6;padding:24px;}
+  .wrap{max-width:560px;margin:40px auto;}
+  h1{font-size:17px;margin:0 0 8px;}
+  p{font-size:14px;color:#5b6b71;margin:0 0 10px;}
+  a{color:#0d7d80;word-break:break-all;}
+  .box{background:#fff;border:1px solid #dfe5e7;border-radius:12px;padding:18px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="box">
+    <h1 id="head">予約ページへ移動しています…</h1>
+    <p id="msg">切り替わらない場合は下のリンクを押してください。</p>
+    <p><a id="link" href="../">予約ページを開く</a></p>
+  </div>
+</div>
+
+<script src="../dict.js"></script>
+<script>
+/* 拠点向け短縮URLの転送先。?c=<予約slug>-<チャネルkey>-<年月>[-<補足>] を
+   dict.js の辞書から組み立て直して TimeRex へ送る。
+   コードをURLとして扱わないので、外部サイトへ飛ばされることはない。 */
+(function(){
+  const hit = decodeCode(codeFromUrl(location.href));
+  if(!hit){
+    document.getElementById("head").textContent = "リンクが正しくありません";
+    document.getElementById("msg").textContent =
+      "URLが途中で切れている可能性があります。発行した担当者に、URL生成ツールで作り直してもらってください。";
+    document.getElementById("link").textContent = "URL生成ツールを開く";
+    return;
+  }
+  const a = document.getElementById("link");
+  a.href = hit.url;
+  a.textContent = `${hit.loc.label}／${hit.bk.type} の予約ページを開く`;
+  location.replace(hit.url);
+})();
+</script>
+</body>
+</html>
