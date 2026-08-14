@@ -78,7 +78,8 @@
       <label>予約タイプ</label>
       <select id="booking"></select>
 
-      <label>チャネル（流入元）</label>
+      <label>使う場所</label>
+      <div class="hint">URLを貼る場所・渡す方法を選びます</div>
       <select id="channel"></select>
       <div class="hint" id="channelHint"></div>
 
@@ -86,9 +87,9 @@
       <input id="ym" type="month">
       <div class="hint" id="ymHint"></div>
 
-      <label>テンプレ名 / 補足（任意・utm_content）</label>
-      <input id="content" type="text" placeholder="例 location_report（空欄でOK）">
-      <div class="hint">必要なときだけ。普段は空欄で3本だけ付きます。</div>
+      <label>補足（任意）</label>
+      <input id="content" type="text" placeholder="例 spring_flyer（空欄でOK）">
+      <div class="hint">同じ場所で複数の種類を使い分けたいときだけ入力します。普段は空欄で大丈夫です。</div>
     </div>
 
     <div class="card">
@@ -111,8 +112,9 @@
           <button class="act primary" id="copyshort">短縮URLをコピー</button>
           <span class="copied" id="copiedshort"></span>
         </div>
-        <div class="hint">LINEなどに貼る用（da.gd・中間ページなしで直接遷移）。utmは短縮先に保持されます。</div>
+        <div class="hint">LINEなどに貼る用。押すとそのまま予約ページに進みます（確認ページは出ません）。utmは保持されます。</div>
         <div class="hint">広告の最終URLには使わない（Google Adsには生成URLをそのまま入れる）</div>
+        <div class="hint">QRコードは短縮せず生成URLから作っています。印刷物はこのツールに依存しません。</div>
       </div>
     </div>
 
@@ -155,99 +157,8 @@
   </div>
 </div>
 
+<script src="dict.js"></script>
 <script>
-/* ===========================================================
-   辞書（唯一の正）。ここを更新すれば生成もルール表示も同時に変わる。
-   予約slugは 2026-06-30 にTimeRex管理画面から取得した実値。
-   campaign用ローマ字は候補者マスター config タブと一致（2026-07-14時点の確定値）。
-   =========================================================== */
-
-const TIMEREX_BASE = "https://timerex.net/s/SOCIALSQUARE";
-
-const CHANNELS = [
-  { key:"flyer",     group:"よく使う", label:"チラシ・パンフレットに印刷する",
-    source:"flyer",       medium:"offline",     hint:"ポスティング・設置パンフ・QR印刷物" },
-  { key:"mailmag",   group:"よく使う", label:"メールで送る",
-    source:"mailmagazine", medium:"email",      hint:"Benchmark配信・個別メール" },
-  { key:"line_msg",  group:"よく使う", label:"LINEで個別に送る",
-    source:"line",        medium:"messaging",   hint:"担当者から候補者へ個別に送付" },
-  { key:"gbp",       group:"よく使う", label:"Googleビジネスプロフィールに登録する",
-    source:"gbp",         medium:"referral",    campaignPrefix:"gbp",
-    hint:"GBPのWebサイトリンク・予約リンク" },
-
-  { key:"sns_ig",    group:"SNS・公式アカウント", label:"Instagramに投稿する",
-    source:"instagram",   medium:"social",      hint:"通常投稿・プロフィールリンク" },
-  { key:"sns_fb",    group:"SNS・公式アカウント", label:"Facebookに投稿する",
-    source:"facebook",    medium:"social",      hint:"通常投稿" },
-  { key:"sns_x",     group:"SNS・公式アカウント", label:"Xに投稿する",
-    source:"x",           medium:"social",      hint:"通常投稿" },
-  { key:"line_bc",   group:"SNS・公式アカウント", label:"LINE公式アカウントで配信する",
-    source:"line",        medium:"broadcast",   hint:"一斉配信。個別送付とは分けて計測する" },
-
-  { key:"ad_search", group:"広告", label:"検索広告の遷移先にする",
-    source:"google",      medium:"cpc",         hint:"Google検索広告" },
-  { key:"ad_meta",   group:"広告", label:"Meta広告（Facebook・Instagram）の遷移先にする",
-    source:"meta",        medium:"paid_social", hint:"両面に配信されるため meta で受ける" },
-  { key:"ad_x",      group:"広告", label:"X広告の遷移先にする",
-    source:"x",           medium:"paid_social", hint:"未稼働。枠のみ用意" },
-  { key:"ad_line",   group:"広告", label:"LINE広告の遷移先にする",
-    source:"line",        medium:"paid_social", hint:"未稼働。枠のみ用意" },
-
-  { key:"branch",    group:"その他", label:"上のどれでもない（対面・口頭で伝える等）",
-    source:"branch",      medium:"offline",     campaignPrefix:"branch",
-    hint:"最終手段。上に当てはまるものがあればそちらを選ぶ" },
-];
-
-const LOCATIONS = [
-  { label:"秋田山王",   roma:"akita_sanno",
-    bookings:[ {type:"見学", id:"3544f412"},
-               {type:"個別ご相談会", id:"165b101b"} ] },
-  { label:"秋田駅前",   roma:"akita_ekimae",
-    bookings:[ {type:"見学", id:"58db8a18"},
-               {type:"個別ご相談会", id:"798b74e2"} ] },
-  { label:"内郷",       roma:"uchigo",
-    bookings:[ {type:"見学", id:"7ce796e8"},
-               {type:"個別ご相談会", id:"37c3309b"} ] },
-  { label:"上荒川",     roma:"kamiarakawa",
-    bookings:[ {type:"見学", id:"84f41484"},
-               {type:"個別ご相談会", id:"842e53d1"} ] },
-  { label:"郡山",       roma:"koriyama",
-    bookings:[ {type:"見学", id:"9a9109c3"},
-               {type:"個別ご相談会", id:"e40f9b90"} ] },
-  { label:"郡山駅前",   roma:"koriyama_ekimae",
-    bookings:[ {type:"見学", id:"fb613951"},
-               {type:"個別ご相談会", id:"b1dfdf23"} ] },
-  { label:"草加谷塚",   roma:"soka_yatsuka",
-    bookings:[ {type:"見学", id:"3cc40556"},
-               {type:"個別ご相談会", id:"0c2c466c"} ] },
-  { label:"西宮",       roma:"nishinomiya",
-    bookings:[ {type:"見学", id:"cdca3ebd"},
-               {type:"個別ご相談会", id:"dd974f49"} ] },
-  { label:"尼崎",       roma:"amagasaki",
-    bookings:[ {type:"見学", id:"4414884d"},
-               {type:"個別ご相談会", id:"c476c2a7"} ] },
-  { label:"上熊本",     roma:"kamikumamoto",
-    bookings:[ {type:"見学", id:"4cf8cda5"},
-               {type:"個別ご相談会", id:"2c076df4"} ] },
-  { label:"上乃裏",     roma:"kaminoura",
-    bookings:[ {type:"見学", id:"baf154a0"},
-               {type:"個別ご相談会", id:"989ca075"} ] },
-  { label:"水前寺",     roma:"suizenji",
-    bookings:[ {type:"見学", id:"a2f305f4"},
-               {type:"個別ご相談会", id:"d2123a2d"} ] },
-];
-
-/* ===========================================================
-   参考：採用関連フォルダのslug（採用PR用・集客ツールでは未使用）
-   カジュアル面談 草加谷塚:a38e57c7 西宮:3208600b 上荒川:c272f4e3
-     上乃裏:bd277738 尼崎:f22f34d4 秋田駅前:92470682 共通(大森):e5c196f7
-   一次選考 上熊本:49504872 上荒川:13a11c98 西宮:e036116c 尼崎:7221c0fd
-     秋田駅前:94e0ac3e 上乃裏:57549a1d オファー共通:c4652c5b 一次共通:5db78f08
-   見学(採用) 郡山:b8f3b246 兵庫(西宮):5801f3bb 秋田(駅前):c37629b0
-     熊本(上熊本):d7eacf68 熊本2(上乃裏):02475a02
-   フリー テスト:42ce31a0 西宮面談(小松):4d173e54
-   =========================================================== */
-
 const $ = id => document.getElementById(id);
 
 function init(){
@@ -301,12 +212,6 @@ function current(){
   return {loc,bk,ch,ym,content};
 }
 
-/* 常設導線（campaignPrefix あり）は 媒体_拠点、都度導線は 年月_拠点 */
-function campaignOf(loc, ch, ym){
-  return ch.campaignPrefix
-    ? `${ch.campaignPrefix}_${loc.roma}`
-    : `${ym}_${loc.roma}`;
-}
 
 function build(){
   const {loc,bk,ch,ym,content}=current();
@@ -347,11 +252,15 @@ function renderBreakdown(){
 let qrShown=false;
 function render(){
   const url=build();
-  const {loc,bk,ch}=current();
-  $("url").textContent = url || (ch ? "—" : "使う場所を選んでください");
+  const {loc,bk,ch,ym}=current();
+  /* 未選択 → 選ばせる。選択済みで年月が空 → 出ない理由を出す（都度導線のみ） */
+  $("url").textContent = url
+    || (!ch ? "使う場所を選んでください"
+      : (!ch.campaignPrefix && !ym) ? "年月を入力してください"
+      : "—");
   ["copy","qrbtn","shortbtn"].forEach(id=>$(id).disabled = !ch);
   $("branchNote").textContent = (ch && ch.campaignPrefix==="branch")
-    ? "流入元は「拠点手渡し」としてまとめて計上されます。チラシ・メール・LINEに使う場合は選び直してください。"
+    ? "流入元は「拠点手渡し」としてまとめて計上されます。チラシやパンフレットに印刷するQRコードは「チラシ・パンフレットに印刷する」を選んでください。"
     : "";
   $("usageNote").textContent = url
     ? `このURLは「${loc.label}／${bk.type}／${ch.label}」専用です。別の用途に使うときは作り直してください。`
@@ -372,18 +281,16 @@ function buildRuleTables(){
   ).join("");
 }
 
-async function shorten(){
-  const url=build(); if(!url) return;
+/* 短縮は自前のリダイレクタ（r/）で行う。外部サービスを呼ばないので
+   通信も待ち時間もなく、確認ページを挟まれることも、先方の都合で
+   リンクが切れることもない。以前使っていた da.gd は作成から1時間、
+   ブラウザに確認ページを出す仕様で、作ってすぐ渡す運用と噛み合わなかった。 */
+function shorten(){
+  if(!build()) return;
+  const {bk,ch,ym,content}=current();
   $("shortwrap").style.display="";
-  $("shorturl").textContent="短縮中...";
+  $("shorturl").textContent = REDIRECT_BASE + encodeCode(bk, ch, ym, content);
   $("copiedshort").textContent="";
-  try{
-    const r=await fetch("https://da.gd/s?url="+encodeURIComponent(url));
-    if(!r.ok) throw new Error("HTTP "+r.status);
-    const t=(await r.text()).trim();
-    if(t.startsWith("http")) $("shorturl").textContent=t;
-    else $("shorturl").textContent="短縮できませんでした（"+t.slice(0,80)+"）";
-  }catch(e){ $("shorturl").textContent="短縮に失敗しました（"+e.message+"）"; }
 }
 
 function drawQR(url){ $("qr").innerHTML=""; if(url) new QRCode($("qr"),{text:url,width:180,height:180,correctLevel:QRCode.CorrectLevel.M}); }
