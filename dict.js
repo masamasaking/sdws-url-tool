@@ -33,6 +33,8 @@ const CHANNELS = [
     source:"facebook",    medium:"social",      hint:"通常投稿" },
   { key:"sns_x", code:"sx",     group:"SNS・公式アカウント", label:"Xに投稿する",
     source:"x",           medium:"social",      hint:"通常投稿" },
+  { key:"sns_th", code:"th",    group:"SNS・公式アカウント", label:"Threadsに投稿する",
+    source:"threads",     medium:"social",      hint:"通常投稿・プロフィールリンク" },
   { key:"line_bc", code:"lb",   group:"SNS・公式アカウント", label:"LINE公式アカウントで配信する",
     source:"line",        medium:"broadcast",   hint:"一斉配信。個別送付とは分けて計測する" },
 
