@@ -135,6 +135,8 @@
         <li><code>utm_source</code> と <code>utm_medium</code> はチャネルを選ぶとセットで決まる（手打ち禁止＝表記ゆれ防止）。</li>
         <li>「上のどれでもない」は、印刷物・メール・LINE・GBP・SNS・広告のいずれにも当てはまらないときだけ使う。</li>
         <li>予約ページは <code>https://timerex.net/s/SOCIALSQUARE/{slug}</code>。slugは拠点・予約タイプごとに固定。</li>
+        <li>ステップメールは拠点ではなく<b>エリア</b>を選ぶ（エリアはステップメール専用）。遷移先はエリアのルーティングURL <code>https://timerex.net/r/SOCIALSQUARE/{id}</code>（関東のみ草加谷塚の見学URL）。</li>
+        <li>ステップメールの <code>utm_campaign</code> は <code>年月_area_エリア</code>（例 <code>202611_area_kansai</code>）。配信タイミングは <code>utm_content</code> の先頭に自動で入る（<code>d00</code> 直後／<code>d03</code>／<code>d07</code>／<code>d14</code>、補足を入れると <code>d03_補足</code>）。</li>
       </ul>
     </div>
 
@@ -154,6 +156,15 @@
       </table>
       <div class="warnote">拠点ローマ字は候補者マスター config タブと一致（2026-07-14時点の確定値）。</div>
     </div>
+
+    <div class="card">
+      <h2>エリア辞書（ステップメール専用）</h2>
+      <table id="areaTable">
+        <thead><tr><th>エリア</th><th>campaignローマ字</th><th>遷移先</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="warnote">エリアのURLは 2026-11-12 にSDWs側から受領した値（Linear MSK-315）。</div>
+    </div>
   </div>
 </div>
 
@@ -163,6 +174,11 @@ const $ = id => document.getElementById(id);
 
 function init(){
   LOCATIONS.forEach((l,i)=>$("location").add(new Option(l.label,i)));
+  /* エリアはステップメール専用。value は "a"+AREAS のインデックス（拠点の数値 value と混ざらない） */
+  const ag=document.createElement("optgroup");
+  ag.label="エリア（ステップメール専用）";
+  AREAS.forEach((a,i)=>ag.appendChild(new Option(a.label,"a"+i)));
+  $("location").appendChild(ag);
   /* optgroup単位で描画。value は元配列のインデックスを維持する（採番ずれ防止） */
   $("channel").add(new Option("使う場所を選んでください",""));
   const groups={};
@@ -196,15 +212,20 @@ function setupTabs(){
   });
 }
 
+function selectedLoc(){
+  const v=String($("location").value);
+  return v.startsWith("a") ? AREAS[v.slice(1)] : LOCATIONS[v];
+}
+
 function refreshBookings(){
-  const loc=LOCATIONS[$("location").value];
+  const loc=selectedLoc();
   $("booking").innerHTML="";
   loc.bookings.forEach((b,i)=>$("booking").add(new Option(b.type,i)));
   render();
 }
 
 function current(){
-  const loc=LOCATIONS[$("location").value];
+  const loc=selectedLoc();
   const bk=loc.bookings[$("booking").value] || loc.bookings[0];
   const ch=CHANNELS[$("channel").value];
   const ym=($("ym").value||"").replace("-","");
@@ -224,25 +245,30 @@ function build(){
   $("channelHint").textContent = ch.hint;
   $("ym").disabled = !!ch.campaignPrefix;
   $("ymHint").textContent = ch.campaignPrefix ? "常設導線のため年月は付きません" : "";
+  if(!pairAllowed(loc, ch)) return null;
   if(!ch.campaignPrefix && !ym) return null;
   const params = new URLSearchParams({
     utm_source: ch.source, utm_medium: ch.medium, utm_campaign: campaignOf(loc, ch, ym),
   });
-  if(content) params.set("utm_content", content);
-  return `${TIMEREX_BASE}/${bk.id}?${params.toString()}`;
+  const uc = contentOf(ch, content);
+  if(uc) params.set("utm_content", uc);
+  return `${destOf(bk)}?${params.toString()}`;
 }
 
 function renderBreakdown(){
   const {loc,bk,ch,ym,content}=current();
   if(!ch){ $("breakdown").innerHTML=""; return; }
+  const uc=contentOf(ch, content);
   const rows=[
-    ["予約slug", bk.id, `${loc.label} / ${bk.type}`],
+    loc.isArea ? ["遷移先", destOf(bk), `${loc.label} / ${bk.type}`]
+               : ["予約slug", bk.id, `${loc.label} / ${bk.type}`],
     ["utm_source", ch.source, ch.label],
     ["utm_medium", ch.medium, ""],
     ["utm_campaign",
       ch.campaignPrefix ? campaignOf(loc, ch, ym) : (ym||"——")+"_"+loc.roma,
       ch.campaignPrefix ? "常設導線のため年月なし" : `年月 ${ym||"未入力"} ＋ 拠点 ${loc.roma}`],
-    ["utm_content", content || "（なし）", content ? "手入力" : ""],
+    ["utm_content", uc || "（なし）",
+      ch.contentTag ? (content ? "配信タイミング ＋ 手入力" : "配信タイミング") : (content ? "手入力" : "")],
   ];
   $("breakdown").innerHTML = rows.map(([k,v,s])=>
     `<div class="k">${k}</div><div><span class="v">${v}</span>${s?` <span class="src">← ${s}</span>`:""}</div>`
@@ -256,6 +282,8 @@ function render(){
   /* 未選択 → 選ばせる。選択済みで年月が空 → 出ない理由を出す（都度導線のみ） */
   $("url").textContent = url
     || (!ch ? "使う場所を選んでください"
+      : (ch.areaOnly && !loc.isArea) ? "ステップメールは拠点ではなくエリアを選んでください（拠点の一覧の下にあります）"
+      : (!ch.areaOnly && loc.isArea) ? "エリアはステップメール専用です。拠点を選ぶか、使う場所でステップメールを選んでください"
       : (!ch.campaignPrefix && !ym) ? "年月を入力してください"
       : "—");
   ["copy","qrbtn","shortbtn"].forEach(id=>$(id).disabled = !ch);
@@ -278,6 +306,9 @@ function buildRuleTables(){
   ).join("");
   $("locationTable").querySelector("tbody").innerHTML = LOCATIONS.map(l=>
     `<tr><td>${l.label}</td><td><code>${l.roma}</code></td><td>${l.bookings.map(b=>b.type).join("、")}</td></tr>`
+  ).join("");
+  $("areaTable").querySelector("tbody").innerHTML = AREAS.map(a=>
+    `<tr><td>${a.label}</td><td><code>${a.roma}</code></td><td><code>${destOf(a.bookings[0])}</code></td></tr>`
   ).join("");
 }
 

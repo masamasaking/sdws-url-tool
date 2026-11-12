@@ -50,6 +50,24 @@ const CHANNELS = [
   { key:"branch", code:"br",    group:"その他", label:"上のどれでもない（対面・口頭で伝える等）",
     source:"branch",      medium:"offline",     campaignPrefix:"branch",
     hint:"最終手段。上に当てはまるものがあればそちらを選ぶ" },
+
+  /* 2026-11-12 追加：問い合わせ後のステップメール（メルマガとは別に計測する）。
+     配信タイミングごとに別チャネルにして、選び忘れが起きないようにする。
+     source/medium は4通で共通、タイミングは utm_content の先頭（contentTag）で分ける。
+     areaOnly：宛先は拠点ではなくエリア（下の AREAS）に限る。
+     code は3文字にして、既存の2文字チャネルcodeと形の上でも重ならないようにした。 */
+  { key:"stepmail_d00", code:"s00", group:"ステップメール（問い合わせ後・エリア宛て）",
+    label:"ステップメール：直後の通", source:"stepmail", medium:"email",
+    contentTag:"d00", areaOnly:true, hint:"問い合わせ直後に届く1通目。拠点ではなくエリアを選ぶ" },
+  { key:"stepmail_d03", code:"s03", group:"ステップメール（問い合わせ後・エリア宛て）",
+    label:"ステップメール：3日後の通", source:"stepmail", medium:"email",
+    contentTag:"d03", areaOnly:true, hint:"問い合わせ3日後の通。拠点ではなくエリアを選ぶ" },
+  { key:"stepmail_d07", code:"s07", group:"ステップメール（問い合わせ後・エリア宛て）",
+    label:"ステップメール：7日後の通", source:"stepmail", medium:"email",
+    contentTag:"d07", areaOnly:true, hint:"問い合わせ7日後の通。拠点ではなくエリアを選ぶ" },
+  { key:"stepmail_d14", code:"s14", group:"ステップメール（問い合わせ後・エリア宛て）",
+    label:"ステップメール：14日後の通", source:"stepmail", medium:"email",
+    contentTag:"d14", areaOnly:true, hint:"問い合わせ14日後の通（送るかは未決）。拠点ではなくエリアを選ぶ" },
 ];
 
 const LOCATIONS = [
@@ -90,6 +108,50 @@ const LOCATIONS = [
     bookings:[ {type:"見学", code:"k", id:"a2f305f4"},
                {type:"個別ご相談会", code:"s", id:"d2123a2d"} ] },
 ];
+
+/* ===========================================================
+   エリア（2026-11-12 追加。ステップメール専用の宛先）
+   TimeRex のルーティングURL（/r/）で、開いた人がエリア内の拠点を選んで予約へ進む。
+   値は 2026-11-12 SDWs側から受領（Linear MSK-315 に記録）。
+   関東は草加谷塚のみのためルーティングを作らず、草加谷塚の見学URL（/s/）をそのまま使う。
+
+   - roma に "area_" を付ける：campaign が 年月_area_kansai になり、
+     同名の拠点（郡山＝koriyama）の campaign と混ざらない。
+   - code は4文字（ar＋2字）：拠点+予約タイプの3文字codeと長さで必ず異なる。
+     CODE_INDEX の重複検査には同じ表で載せるので、万一重なっても全停止で気づける。
+   - bySlug（旧形式の索引）には載せない：関東の 3cc40556 は草加谷塚の見学slugと
+     同じ値なので、載せると重複扱いで索引ごと止まる。エリアに旧形式の配布物は無い。
+   =========================================================== */
+const TIMEREX_ROUTE_BASE = "https://timerex.net/r/SOCIALSQUARE";
+
+const AREAS = [
+  { label:"熊本エリア", roma:"area_kumamoto", code:"arkm", isArea:true,
+    bookings:[ {type:"見学（エリア内の拠点を選ぶ）", code:"", id:"4808144c", base:TIMEREX_ROUTE_BASE} ] },
+  { label:"いわきエリア", roma:"area_iwaki", code:"ariw", isArea:true,
+    bookings:[ {type:"見学（エリア内の拠点を選ぶ）", code:"", id:"b0ba6691", base:TIMEREX_ROUTE_BASE} ] },
+  { label:"関西エリア", roma:"area_kansai", code:"arks", isArea:true,
+    bookings:[ {type:"見学（エリア内の拠点を選ぶ）", code:"", id:"e0417424", base:TIMEREX_ROUTE_BASE} ] },
+  { label:"秋田エリア", roma:"area_akita", code:"arak", isArea:true,
+    bookings:[ {type:"見学（エリア内の拠点を選ぶ）", code:"", id:"a43a2786", base:TIMEREX_ROUTE_BASE} ] },
+  { label:"郡山エリア", roma:"area_koriyama", code:"arko", isArea:true,
+    bookings:[ {type:"見学（エリア内の拠点を選ぶ）", code:"", id:"d30355d1", base:TIMEREX_ROUTE_BASE} ] },
+  { label:"関東エリア（草加谷塚）", roma:"area_kanto", code:"arkt", isArea:true,
+    bookings:[ {type:"見学（草加谷塚）", code:"", id:"3cc40556", base:TIMEREX_BASE} ] },
+];
+
+/* 遷移先。既存の拠点は base を持たないので従来どおり TIMEREX_BASE/slug になる */
+function destOf(bk){ return `${bk.base || TIMEREX_BASE}/${bk.id}`; }
+
+/* エリアはステップメール専用、ステップメールはエリア専用。
+   既存チャネル×既存拠点は常に true（どちらのフラグも持たない）。 */
+function pairAllowed(loc, ch){ return !!loc.isArea === !!ch.areaOnly; }
+
+/* utm_content。contentTag を持つチャネル（ステップメール）は配信タイミングを先頭に付ける。
+   既存チャネルは手入力の補足そのまま（従来どおり）。 */
+function contentOf(ch, content){
+  if(!ch.contentTag) return content;
+  return content ? `${ch.contentTag}_${content}` : ch.contentTag;
+}
 
 /* ===========================================================
    参考：採用関連フォルダのslug（採用PR用・集客ツールでは未使用）
@@ -152,6 +214,8 @@ const CODE_INDEX = (function(){
     put(byCode, l.code + b.code, { loc:l, bk:b });
     put(bySlug, b.id, { loc:l, bk:b });
   }));
+  /* エリアは byCode にだけ載せる（拠点codeとの衝突も同じ表で検出する）。bySlug に載せない理由は AREAS の注記 */
+  AREAS.forEach(l => l.bookings.forEach(b => put(byCode, l.code + b.code, { loc:l, bk:b })));
   CHANNELS.forEach(c => { put(chByCode, c.code, c); put(chByKey, c.key, c); });
   return { ok, byCode, bySlug, chByCode, chByKey };
 })();
@@ -168,6 +232,7 @@ function decodeCode(code){
   const hit = isOld ? CODE_INDEX.bySlug.get(p[0]) : CODE_INDEX.byCode.get(p[0]);
   if(!ch || !hit) return null;
   const loc = hit.loc, bk = hit.bk;
+  if(!pairAllowed(loc, ch)) return null;  /* エリア×既存チャネル、拠点×ステップメールは発行しない組み合わせ */
   /* 旧は 202608、新は 2608。内部では6桁に揃える。
      月を検証しないと、崩れたURLが 202613 のような存在しない月のまま転送されてしまう。 */
   const raw = p[2] || "";
@@ -181,6 +246,7 @@ function decodeCode(code){
   const params = new URLSearchParams({
     utm_source: ch.source, utm_medium: ch.medium, utm_campaign: campaignOf(loc, ch, ym),
   });
-  if(content) params.set("utm_content", content);
-  return { loc, bk, ch, url:`${TIMEREX_BASE}/${bk.id}?${params.toString()}` };
+  const uc = contentOf(ch, content);
+  if(uc) params.set("utm_content", uc);
+  return { loc, bk, ch, url:`${destOf(bk)}?${params.toString()}` };
 }

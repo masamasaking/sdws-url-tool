@@ -48,7 +48,7 @@ function load() {
   vm.createContext(ctx);
   vm.runInContext(dict + "\n" + [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1] +
     "\n;globalThis.__x={LOCATIONS,CHANNELS,build,current,encodeCode,decodeCode,codeFromUrl," +
-    "REDIRECT_BASE,CODE_INDEX};", ctx);
+    "REDIRECT_BASE,CODE_INDEX,AREAS};", ctx);
   return { X: ctx.__x, document };
 }
 
@@ -167,6 +167,71 @@ for (const [code, want] of codeGolden) {
   }
 }
 console.log(`[6] 配布済みコードの解決  ${codeGolden.length - liveNg}/${codeGolden.length} 件`);
+
+/* 7. ステップメール×エリア（2026-11-12 追加）。
+      遷移先は dict.js から読まず、要件書（SDWs_パラメ発行ツール_ステップメール追加_要件_2026-11-12_v1.md／MSK-315）の
+      値をここに直書きして突き合わせる。dict.js の書き換えで両方が同時に変わって素通りするのを防ぐため。 */
+const AREA_DEST = {
+  area_kumamoto: "https://timerex.net/r/SOCIALSQUARE/4808144c",
+  area_iwaki:    "https://timerex.net/r/SOCIALSQUARE/b0ba6691",
+  area_kansai:   "https://timerex.net/r/SOCIALSQUARE/e0417424",
+  area_akita:    "https://timerex.net/r/SOCIALSQUARE/a43a2786",
+  area_koriyama: "https://timerex.net/r/SOCIALSQUARE/d30355d1",
+  area_kanto:    "https://timerex.net/s/SOCIALSQUARE/3cc40556",
+};
+const TAG = { stepmail_d00: "d00", stepmail_d03: "d03", stepmail_d07: "d07", stepmail_d14: "d14" };
+const { AREAS } = X;
+if (AREAS.length !== Object.keys(AREA_DEST).length) fail("エリア数が要件と違う", AREAS.length);
+let st = 0, stNg = 0;
+for (let ai = 0; ai < AREAS.length; ai++) {
+  document.getElementById("location").value = "a" + ai;
+  document.getElementById("booking").value = 0;
+  const dest = AREA_DEST[AREAS[ai].roma];
+  if (!dest) { fail("要件に無いエリア", AREAS[ai].roma); continue; }
+  for (let ci = 0; ci < CHANNELS.length; ci++) {
+    document.getElementById("channel").value = ci;
+    const tag = TAG[CHANNELS[ci].key];
+    for (const ym of YMS) for (const content of CONTENTS) {
+      document.getElementById("ym").value = ym;
+      document.getElementById("content").value = content;
+      const got = X.build();
+      if (!tag || !ym) { if (got !== null) { stNg++; fail("発行されてはいけない組み合わせ", AREAS[ai].roma, CHANNELS[ci].key, ym, "→", got); } continue; }
+      const p = new URLSearchParams({ utm_source: "stepmail", utm_medium: "email",
+        utm_campaign: ym.replace("-", "") + "_" + AREAS[ai].roma });
+      p.set("utm_content", content ? tag + "_" + content : tag);
+      const want = dest + "?" + p.toString();
+      st++;
+      if (got !== want) { stNg++; if (stNg <= 3) fail("ステップメールURL", got, "\n     期待:", want); continue; }
+      const cur = X.current();
+      const short = X.REDIRECT_BASE + X.encodeCode(cur.loc, cur.bk, cur.ch, cur.ym, cur.content);
+      let back = null; try { back = X.decodeCode(X.codeFromUrl(short)); } catch (e) { back = null; }
+      if (!back || back.url !== want) { stNg++; if (stNg <= 3) fail("ステップメール往復", short, "→", back && back.url); }
+    }
+  }
+}
+/* 拠点×ステップメールは発行しない */
+for (let li = 0; li < LOCATIONS.length; li++) {
+  document.getElementById("location").value = li;
+  document.getElementById("booking").value = 0;
+  document.getElementById("ym").value = "2026-11";
+  for (let ci = 0; ci < CHANNELS.length; ci++) {
+    if (!TAG[CHANNELS[ci].key]) continue;
+    document.getElementById("channel").value = ci;
+    if (X.build() !== null) { stNg++; fail("拠点×ステップメールが発行された", LOCATIONS[li].roma, CHANNELS[ci].key); }
+  }
+}
+console.log(`[7] ステップメール×エリア  ${st} 件 / 不一致 ${stNg} 件`);
+
+/* 8. ステップメール導線の壊れたコード・取り違えを拒否するか */
+const bad2 = ["arks-ml-2611", "arks-gb", "nik-s03-2611", "syk-s00-2611", "arks-s03-2613", "arks-s03",
+  "arks-s99-2611", "arzz-s03-2611", "3cc40556-stepmail_d03-202611", "e0417424-stepmail_d03-202611", "ark-s03-2611"];
+let rej2 = 0;
+for (const c of bad2) {
+  let r = null;
+  try { r = X.decodeCode(c); } catch (e) { r = "例外:" + e.message; }
+  if (r === null) rej2++; else fail("拒否されず", JSON.stringify(c), "→", (r && r.url) || r);
+}
+console.log(`[8] ステップメール系の拒否 ${rej2}/${bad2.length} 件`);
 
 console.log(ng === 0 ? "\n全項目OK" : `\n${ng} 件の問題あり`);
 process.exit(ng === 0 ? 0 : 1);
